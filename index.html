@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxel Empires</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <canvas id="overlay"></canvas>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div id="mainMenu" class="screen">
+    <div class="menu-bg"></div>
+    <div class="menu-col">
+      <div class="title-plate">
+        <div class="title">Voxel Empires</div>
+        <div class="subtitle">Ages of Stone, Tool, Bronze &amp; Iron</div>
+      </div>
+      <button class="tablet" data-act="single">Single Player</button>
+      <button class="tablet" data-act="help">How to Play</button>
+      <button class="tablet" data-act="credits">Credits</button>
+    </div>
+  </div>
+
+  <!-- ===================== GAME SETUP ===================== -->
+  <div id="setup" class="screen hidden">
+    <div class="menu-bg dim"></div>
+    <div class="setup-frame panel-frame">
+      <div class="frame-title">Single Player Game &mdash; Deathmatch</div>
+      <div class="setup-body">
+        <div class="players-box inset">
+          <div class="row head"><span>Name</span><span>Civilization</span><span>Player</span><span>Team</span><span>Skill</span></div>
+          <div id="playerRows"></div>
+          <div class="row-ctrl">
+            <label>Number of players:
+              <select id="numPlayers"><option>2</option><option>3</option><option selected>4</option></select>
+            </label>
+          </div>
+        </div>
+        <div class="settings-box inset">
+          <div class="set-title">Settings</div>
+          <label>Map Type <select id="optMapType"></select></label>
+          <label>Map Size <select id="optMapSize"></select></label>
+          <label>Starting Resources <select id="optStartRes"></select></label>
+          <label>Starting Age <select id="optStartAge"></select></label>
+          <label>Population Limit <select id="optPop"></select></label>
+          <label>Game Speed <select id="optSpeed"><option value="0.75">Slow</option><option value="1" selected>Normal</option><option value="1.5">Fast</option><option value="2">Very Fast</option></select></label>
+          <label class="chk"><input type="checkbox" id="optReveal"> Reveal Map</label>
+          <div class="civ-info" id="civInfo"></div>
+        </div>
+      </div>
+      <div class="setup-buttons">
+        <button class="tablet small" id="btnStart">Start Game</button>
+        <button class="tablet small" id="btnCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== HELP / CREDITS ===================== -->
+  <div id="help" class="screen hidden">
+    <div class="menu-bg dim"></div>
+    <div class="panel-frame scroll-frame">
+      <div class="frame-title">How to Play</div>
+      <div class="help-body inset">
+        <p><b>Goal (Deathmatch):</b> destroy every enemy unit and building. A completed Wonder that survives its countdown also wins.</p>
+        <p><b>Camera:</b> move the mouse to the screen edge, use the arrow keys, or drag with the middle mouse button. Mouse wheel zooms.</p>
+        <p><b>Selection:</b> left-click selects; drag a box to select many; Shift adds; double-click selects all of a type on screen. Ctrl+1..9 assigns groups, 1..9 recalls them.</p>
+        <p><b>Orders:</b> right-click the ground to move, an enemy to attack, a resource to gather, a foundation to build, or your transport to board. Right-click with a building selected sets its rally point.</p>
+        <p><b>Economy:</b> villagers gather food (berries, hunting, fish, farms), wood, gold and stone, and return it to a Town Center, Granary (food) or Storage Pit (wood, gold, stone). Build Houses to raise the population cap.</p>
+        <p><b>Ages:</b> advance at the Town Center. Each new age needs two buildings from the current age and unlocks new units, buildings and technology.</p>
+        <p><b>Hotkeys:</b> command buttons show their key (Q W E R T / A S D F G / Z X C V B). H = Town Center, . = idle villager, Del = delete, Space = go to selection, F3 = pause, F4 = scores, F10 or Esc = menu.</p>
+      </div>
+      <button class="tablet small" data-back>Back</button>
+    </div>
+  </div>
+  <div id="credits" class="screen hidden">
+    <div class="menu-bg dim"></div>
+    <div class="panel-frame scroll-frame">
+      <div class="frame-title">Credits</div>
+      <div class="help-body inset center">
+        <p>Voxel Empires &mdash; a voxel-style real-time strategy tribute to classic ancient-era RTS games.</p>
+        <p>All models, sounds and interface art are generated procedurally at run time.</p>
+        <p>Rendering by <b>three.js</b> (MIT License).</p>
+      </div>
+      <button class="tablet small" data-back>Back</button>
+    </div>
+  </div>
+
+  <div id="loading" class="screen hidden"><div class="menu-bg dim"></div><div class="loading-text">Generating world&hellip;</div></div>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <div class="res" id="r-wood" title="Wood"><canvas class="ricon" data-res="wood"></canvas><span>0</span></div>
+      <div class="res" id="r-food" title="Food"><canvas class="ricon" data-res="food"></canvas><span>0</span></div>
+      <div class="res" id="r-gold" title="Gold"><canvas class="ricon" data-res="gold"></canvas><span>0</span></div>
+      <div class="res" id="r-stone" title="Stone"><canvas class="ricon" data-res="stone"></canvas><span>0</span></div>
+      <div class="res" id="r-pop" title="Population"><canvas class="ricon" data-res="pop"></canvas><span>0/0</span></div>
+      <div id="ageLabel">Stone Age</div>
+      <div class="top-right">
+        <span id="clock">00:00</span>
+        <button class="topbtn" id="btnScores">Scores</button>
+        <button class="topbtn" id="btnMenu">Menu</button>
+      </div>
+    </div>
+    <div id="msgs"></div>
+    <div id="wonderTimers"></div>
+    <div id="scorePanel" class="hidden"></div>
+    <div id="pauseLabel" class="hidden">Paused</div>
+
+    <div id="bottom">
+      <div id="cmdPanel" class="carved"><div id="cmdGrid"></div></div>
+      <div id="infoPanel" class="carved"><div id="info"></div></div>
+      <div id="mmPanel" class="carved">
+        <div id="mmWrap"><canvas id="minimap" width="200" height="200"></canvas></div>
+      </div>
+    </div>
+    <div id="tooltip" class="hidden"></div>
+
+    <div id="gameMenu" class="modal hidden">
+      <div class="panel-frame modal-frame">
+        <div class="frame-title">Game Menu</div>
+        <button class="tablet small" id="gmResume">Resume Game</button>
+        <label class="gm-speed">Game Speed <select id="gmSpeed"><option value="0.75">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option><option value="2">Very Fast</option></select></label>
+        <button class="tablet small" id="gmRestart">Restart</button>
+        <button class="tablet small" id="gmQuit">Quit to Main Menu</button>
+      </div>
+    </div>
+    <div id="endScreen" class="modal hidden">
+      <div class="panel-frame modal-frame wide">
+        <div class="frame-title" id="endTitle">Victory</div>
+        <div id="endStats" class="inset"></div>
+        <button class="tablet small" id="endContinue">Continue Watching</button>
+        <button class="tablet small" id="endMenu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
