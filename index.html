@@ -74,7 +74,7 @@
         <p><b>Orders:</b> right-click the ground to move, an enemy to attack, a resource to gather, a foundation to build, or your transport to board. Right-click with a building selected sets its rally point.</p>
         <p><b>Economy:</b> villagers gather food (berries, hunting, fish, farms), wood, gold and stone, and return it to a Town Center, Granary (food) or Storage Pit (wood, gold, stone). Build Houses to raise the population cap.</p>
         <p><b>Ages:</b> advance at the Town Center. Each new age needs two buildings from the current age and unlocks new units, buildings and technology.</p>
-        <p><b>Hotkeys:</b> command buttons show their key (Q W E R T / A S D F G / Z X C V B). H = Town Center, . = idle villager, Del = delete, Space = go to selection, F3 = pause, F4 = scores, F10 or Esc = menu.</p>
+        <p><b>Hotkeys:</b> command buttons show their key (Q W E R T / A S D F G / Z X C V B). H = Town Center, . = idle villager, Del = delete, Space = go to selection, F2 = production overview, F3 = pause, F4 = scores, F10 or Esc = menu.</p>
       </div>
       <button class="tablet small" data-back>Back</button>
     </div>
@@ -105,6 +105,7 @@
       <div id="ageLabel">Stone Age</div>
       <div class="top-right">
         <span id="clock">00:00</span>
+        <button class="topbtn" id="btnProd" title="Toggle production overview (F2)">Production</button>
         <button class="topbtn" id="btnScores">Scores</button>
         <button class="topbtn" id="btnMenu">Menu</button>
       </div>
@@ -112,6 +113,7 @@
     <div id="msgs"></div>
     <div id="wonderTimers"></div>
     <div id="scorePanel" class="hidden"></div>
+    <div id="prodPanel" class="hidden"></div>
     <div id="pauseLabel" class="hidden">Paused</div>
 
     <div id="bottom">

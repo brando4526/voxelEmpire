@@ -7,6 +7,12 @@ import { play } from './audio.js';
 const HK = 'QWERTASDFGZXCVB';
 const RES = ['food', 'wood', 'gold', 'stone'];
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const rateOf = (p) => p.ai ? p.ai.trainBonus : 1;
+const qName = (q) => q.kind === 'unit' ? UNITS[q.unitId].name : TECHS[q.id].name;
+const qLeft = (q, p) => Math.max(0, q.total - q.t) / rateOf(p);
+const queueLeft = (b) => b.queue.reduce((s, q) => s + qLeft(q, b.owner), 0);
+const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
+const ageOf = (q) => q.kind === 'tech' && (TECHS[q.id].effects.find(x => x.age) || {}).age;
 
 export class HUD {
   constructor(app) {
@@ -14,7 +20,9 @@ export class HUD {
     this.el = (id) => document.getElementById(id);
     this.slots = [];
     this.cmdKey = '';
-    this.infoT = 0; this.mmT = 0; this.scoreT = 0;
+    this.infoT = 0; this.mmT = 0; this.scoreT = 0; this.prodT = 0;
+    this.slotProg = [];
+    this.prodOn = true;
     this.msgs = this.el('msgs');
     document.querySelectorAll('.ricon').forEach(c => resourceIcon(c, c.dataset.res));
     this.tooltip = this.el('tooltip');
@@ -23,6 +31,7 @@ export class HUD {
     this.mmBase = null;
     this.el('btnMenu').onclick = () => this.toggleMenu();
     this.el('btnScores').onclick = () => this.toggleScores();
+    this.el('btnProd').onclick = () => this.toggleProduction();
     this.el('gmResume').onclick = () => this.toggleMenu(false);
     this.el('gmSpeed').onchange = (e) => { if (app.game) app.game.speed = parseFloat(e.target.value); };
     this.el('gmQuit').onclick = () => { this.toggleMenu(false); app.quitToMenu(); };
@@ -57,6 +66,7 @@ export class HUD {
     if (this.game && !this.game.ended) this.game.paused = open;
   }
   toggleScores() { this.el('scorePanel').classList.toggle('hidden'); this.scoreT = 0; }
+  toggleProduction() { this.prodOn = !this.prodOn; this.el('btnProd').classList.toggle('off', !this.prodOn); this.prodT = 0; }
 
   // ---------------------------------------------------------------- per frame
   update(dt) {
@@ -65,7 +75,7 @@ export class HUD {
     for (const r of RES) this.el('r-' + r).lastChild.textContent = Math.floor(p.res[r]);
     this.el('r-pop').lastChild.textContent = `${p.pop}/${p.popCap}`;
     this.el('r-pop').style.color = p.pop >= p.popCap ? '#ff8060' : '';
-    this.el('ageLabel').textContent = AGES[p.age].name;
+    this.el('ageLabel').textContent = this.ageText(p);
     const t = Math.floor(g.time); this.el('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     this.el('pauseLabel').classList.toggle('hidden', !g.paused || this.app.menuOpen);
     // wonder timers
@@ -76,12 +86,56 @@ export class HUD {
     const before = app.sel.length;
     app.sel = app.sel.filter(e => e.alive && !(e.kind === 'unit' && e.inside) && (e.kind !== 'unit' || e.owner === g.human || g.isVisible(e.x, e.z)));
     if (app.sel.length !== before) app.selChanged = true;
-    this.infoT -= dt; this.mmT -= dt; this.scoreT -= dt;
+    this.infoT -= dt; this.mmT -= dt; this.scoreT -= dt; this.prodT -= dt;
     if (app.selChanged || this.infoT <= 0) { this.renderInfo(); this.infoT = 0.2; }
     this.renderCommands(app.selChanged);
     app.selChanged = false;
+    this.slots.forEach((c, i) => {
+      const bar = this.slotProg[i];
+      if (bar) { const f = c.prog(); bar.style.width = f == null ? '0' : `${Math.min(1, f) * 100}%`; }
+    });
+    if (this.prodT <= 0) { this.renderProduction(); this.prodT = 0.25; }
     if (this.mmT <= 0) { this.renderMinimap(); this.mmT = 0.25; }
     if (this.scoreT <= 0 && !this.el('scorePanel').classList.contains('hidden')) { this.renderScores(); this.scoreT = 1; }
+  }
+
+  ageText(p) {
+    const g = this.game;
+    for (const b of g.buildings) {
+      if (b.owner !== p || !b.queue.length) continue;
+      const q = b.queue.find(ageOf);
+      if (!q) continue;
+      const name = AGES[ageOf(q)].name;
+      return q === b.queue[0] ? `${AGES[p.age].name} — Advancing to ${name}: ${Math.floor(q.t / q.total * 100)}% (${fmtT(qLeft(q, p))})` : `${AGES[p.age].name} — ${name} queued`;
+    }
+    return AGES[p.age].name;
+  }
+
+  // ---------------------------------------------------------------- production overview
+  renderProduction() {
+    const g = this.game, p = g.human, panel = this.el('prodPanel');
+    const list = this.prodOn ? g.buildings.filter(b => b.owner === p && b.alive && b.built && b.queue.length) : [];
+    if (!list.length) { panel.classList.add('hidden'); this.prodRows = []; return; }
+    list.sort((a, b) => (a.queue[0].kind === 'tech' ? 0 : 1) - (b.queue[0].kind === 'tech' ? 0 : 1) || qLeft(a.queue[0], p) - qLeft(b.queue[0], p));
+    const rows = list.slice(0, 10);
+    this.prodRows = rows;
+    let html = `<div class="prod-title">Production</div>`;
+    html += rows.map((b, i) => {
+      const q = b.queue[0], f = q.t / q.total;
+      const icon = q.kind === 'unit' ? unitIcon(q.unitId, p.style, p.color) : techIcon(q.id, p);
+      const cls = q.blocked ? 'blocked' : q.kind;
+      const more = b.queue.length > 1 ? ` <span class="pmore">+${b.queue.length - 1}</span>` : '';
+      return `<div class="prow" data-i="${i}" title="${b.def.name} — click to select (queue ${fmtT(queueLeft(b))})"><img src="${icon}"><div class="pbody"><div class="pname">${qName(q)}${more}</div><div class="pbar"><div class="${cls}" style="width:${Math.min(1, f) * 100}%"></div></div></div><div class="ptime">${q.blocked ? 'Housing' : fmtT(qLeft(q, p))}</div></div>`;
+    }).join('');
+    if (list.length > rows.length) html += `<div class="pmore">+${list.length - rows.length} more buildings</div>`;
+    panel.innerHTML = html;
+    panel.classList.remove('hidden');
+    panel.querySelectorAll('.prow').forEach(d => d.onmousedown = (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const b = this.prodRows[+d.dataset.i];
+      if (!b || !b.alive) return;
+      this.app.input.select([b]); this.app.lookAt(b.x, b.z); play('click');
+    });
   }
 
   // ---------------------------------------------------------------- info panel
@@ -109,7 +163,7 @@ export class HUD {
       return;
     }
     const e = sel[0];
-    let html = `<div class="info-wrap"><div class="portrait"><img src="${this.iconFor(e)}"></div><div>`;
+    let html = `<div class="info-wrap"><div class="portrait"><img src="${this.iconFor(e)}"></div><div class="info-main">`;
     if (e.kind === 'unit') {
       const st = e.owner.stats(e.defId);
       html += `<div class="info-name">${e.def.name}</div><div class="info-owner" style="color:${e.owner.gaia ? '#e8e0c0' : hex(e.owner.color)}">${e.owner.gaia ? 'Wildlife' : e.owner.name + ' — ' + e.owner.civ.name}</div>`;
@@ -143,7 +197,7 @@ export class HUD {
       }
       html += `</div>`;
       if (e.queue.length && e.owner === g.human) {
-        html += `<div class="queue">`;
+        html += `</div><div class="queue-col"><div class="queue">`;
         const groups = [];
         e.queue.forEach((q, i) => { const k = q.kind + (q.unitId || q.id); if (groups.length && groups[groups.length - 1].k === k && i > 0) groups[groups.length - 1].n++; else groups.push({ k, q, i, n: 1 }); });
         groups.forEach((gr, gi) => {
@@ -152,7 +206,11 @@ export class HUD {
           const prog = gi === 0 ? `<div class="prog" style="width:${q.t / q.total * 100}%"></div>` : '';
           html += `<div class="qitem ${gi === 0 ? 'first' : ''}" data-i="${gr.i + gr.n - 1}" title="Click to cancel"><img src="${icon}">${prog}${gr.n > 1 ? `<div class="cnt">${gr.n}</div>` : ''}</div>`;
         });
-        html += `</div>`;
+        const q0 = e.queue[0];
+        html += `<div class="qinfo"><div>${q0.kind === 'unit' ? 'Training' : 'Researching'} <b>${qName(q0)}</b></div>`;
+        html += `<div>${Math.floor(q0.t / q0.total * 100)}% · ${q0.blocked ? 'waiting' : `${fmtT(qLeft(q0, e.owner))} left`}</div>`;
+        if (e.queue.length > 1) html += `<div>Queue: ${e.queue.length} items, ${fmtT(queueLeft(e))}</div>`;
+        html += `</div></div>`;
         if (e.queue[0].blocked) html += `<div class="info-desc">Waiting for housing…</div>`;
       }
     } else {
@@ -223,13 +281,22 @@ export class HUD {
           const st = p.stats(uid);
           const queued = e.queue.filter(q => q.kind === 'unit' && q.line === line).length;
           cmds[i++] = { icon: unitIcon(uid, p.style, p.color), name: `Train ${def.name}`, cost: def.cost, count: queued,
+            prog: () => { const q = e.queue[0]; return q && q.kind === 'unit' && q.line === line ? q.t / q.total : null; },
             desc: `HP ${st.hp}${st.atk ? `, Attack ${Math.round(st.atk)}` : ''}, Armor ${st.armor}${st.range >= 1 ? `, Range ${Math.round(st.range)}` : ''}.`,
             act: (shift) => { for (let k = 0; k < (shift ? 5 : 1); k++) { const err = g.cmdTrain(e, line); if (err) { this.message(err, '#ff9a70'); play('error'); break; } else play('click'); } } };
         }
         for (const id of e.def.research) {
           const st = p.techState(id);
-          if (st !== 'available' || i >= 14) continue;
+          const isQ = (q) => q.kind === 'tech' && q.id === id;
+          const queuedHere = e.queue.some(isQ);
+          if ((st !== 'available' && !queuedHere) || i >= 14) continue;
           const t = TECHS[id];
+          if (queuedHere) {
+            cmds[i++] = { icon: techIcon(id, p), name: `${t.name} (in progress)`, active: true, noKey: true, desc: 'Researching — click to cancel.',
+              prog: () => { const q = e.queue[0]; return q && isQ(q) ? q.t / q.total : 0; },
+              act: () => { const j = e.queue.findIndex(isQ); if (j >= 0) { g.cmdCancel(e, j); play('click'); } } };
+            continue;
+          }
           const ageE = t.effects.find(x => x.age);
           let desc = t.desc;
           if (ageE && !p.ageReqMet(ageE.age)) desc += ` Requires 2 buildings: ${AGE_BUILDINGS[ageE.age].from.map(x => BUILDINGS[x].name).join(', ')}.`;
@@ -250,11 +317,13 @@ export class HUD {
     this.slots = cmds;
     const grid = this.el('cmdGrid');
     grid.innerHTML = '';
+    this.slotProg = [];
     cmds.forEach((c, i) => {
       const d = document.createElement('div');
       if (!c) { d.style.visibility = 'hidden'; grid.appendChild(d); return; }
-      d.className = 'cmd' + (c.disabled ? ' disabled' : '');
-      d.innerHTML = `<img src="${c.icon}"><span class="hk">${c.del ? 'Del' : HK[i]}</span>${c.count ? `<span class="cnt">${c.count}</span>` : ''}`;
+      d.className = 'cmd' + (c.disabled ? ' disabled' : '') + (c.active ? ' active' : '');
+      d.innerHTML = `<img src="${c.icon}"><span class="hk">${c.del ? 'Del' : c.noKey ? '' : HK[i]}</span>${c.count ? `<span class="cnt">${c.count}</span>` : ''}${c.prog ? '<div class="prog"></div>' : ''}`;
+      if (c.prog) this.slotProg[i] = d.querySelector('.prog');
       d.onmouseenter = () => this.showTip(c, i);
       d.onmouseleave = () => this.tooltip.classList.add('hidden');
       d.onmousedown = (ev) => { ev.preventDefault(); ev.stopPropagation(); this.pressSlot(i, ev.shiftKey); };
@@ -263,7 +332,7 @@ export class HUD {
   }
   pressSlot(i, shift = false, fromKey = false) {
     const c = this.slots[i];
-    if (c && c.del && fromKey) return;
+    if (c && (c.del || c.noKey) && fromKey) return;
     if (!c || c.disabled) { if (c) play('error'); return; }
     c.act(shift);
     this.app.selChanged = true;
@@ -272,7 +341,7 @@ export class HUD {
   }
   showTip(c, i) {
     const p = this.game.human;
-    let html = `<div class="tt-title">${c.name} <span style="font-weight:normal">(${c.del ? 'Del' : HK[i]})</span></div>`;
+    let html = `<div class="tt-title">${c.name}${c.noKey ? '' : ` <span style="font-weight:normal">(${c.del ? 'Del' : HK[i]})</span>`}</div>`;
     if (c.cost) {
       html += `<div class="tt-cost">${RES.filter(r => c.cost[r]).map(r => `<span class="${p.res[r] < c.cost[r] ? 'bad' : ''}">${c.cost[r]} ${r[0].toUpperCase() + r.slice(1)}</span>`).join('')}</div>`;
     }

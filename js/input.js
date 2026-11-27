@@ -294,6 +294,7 @@ export class Input {
     if (k === 'Escape') { if (app.placing) this.cancelPlacing(); app.targetMode = null; app.cmdMode = 'main'; app.selChanged = true; return; }
     if (app.menuOpen) return;
     if (k === 'F3' || k === 'Pause') { e.preventDefault(); g.paused = !g.paused; return; }
+    if (k === 'F2') { e.preventDefault(); app.hud.toggleProduction(); return; }
     if (k === 'F4') { e.preventDefault(); app.hud.toggleScores(); return; }
     if (k === 'Delete') { for (const s of app.sel.filter(s => s.owner === g.human)) g.cmdDelete(s); return; }
     if (/^[0-9]$/.test(k)) {
@@ -384,6 +385,14 @@ export class Input {
       } else if (e.kind === 'resource') {
         ell(e.x, e.y + 0.02, e.z, 0.6, '#f0e070');
       }
+    }
+    // production progress over own buildings (selected or not)
+    for (const b of g.buildings) {
+      if (b.owner !== g.human || !b.alive || !b.built || !b.queue.length) continue;
+      const q = b.queue[0];
+      const [sx, sy] = this.toScreen(b.x, b.y + b.size * 0.45 + 0.5, b.z);
+      if (sx < -60 || sy < -60 || sx > app.W + 60 || sy > app.H + 60) continue;
+      bar(sx, sy + 7, Math.max(36, b.size * ppu * 0.9), q.blocked ? 1 : q.t / q.total, q.blocked ? '#e8803a' : q.kind === 'tech' ? '#d08cff' : '#f0c840');
     }
     // hover damaged own units: light bars
     for (const f of this.flashes) {

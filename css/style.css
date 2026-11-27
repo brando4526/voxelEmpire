@@ -110,7 +110,26 @@ input[type=text] { width: 100%; }
 .cmd.disabled { filter: grayscale(1) brightness(.55); cursor: default; }
 .cmd .hk { position: absolute; left: 2px; top: 0; font-size: 11px; font-weight: bold; color: #fff2c0; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; }
 .cmd .cnt { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000; }
-.cmd .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: #5fdc4a; }
+.cmd .prog { position: absolute; left: 0; bottom: 0; height: 5px; background: #5fdc4a; box-shadow: 0 -1px 0 #000; }
+.cmd.active { outline: 2px solid #d08cff; animation: cmdPulse 1.2s ease-in-out infinite; }
+.cmd.active .prog { background: #d08cff; }
+@keyframes cmdPulse { 50% { filter: brightness(1.3); } }
+.topbtn.off { filter: brightness(.65); }
+#prodPanel { position: absolute; right: 10px; bottom: 200px; width: 230px; padding: 5px 8px; background: rgba(20,12,4,.8); border: 1px solid #a6814a; font-size: 13px; }
+#prodPanel .prod-title { font-weight: bold; font-size: 14px; color: #e8c878; border-bottom: 1px solid #5a3a1a; margin-bottom: 3px; font-variant: small-caps; }
+.prow { display: flex; align-items: center; gap: 6px; padding: 2px; cursor: pointer; }
+.prow:hover { background: rgba(255,220,150,.12); }
+.prow img { width: 26px; height: 26px; border: 1px solid #120a03; flex: none; }
+.pbody { flex: 1; min-width: 0; }
+.pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 #000; }
+.pbar { height: 5px; background: #2a1408; border: 1px solid #000; }
+.pbar > div { height: 100%; background: #f0c840; }
+.pbar > div.tech { background: #d08cff; }
+.pbar > div.blocked { background: #e8803a; }
+.ptime { width: 38px; text-align: right; font-weight: bold; text-shadow: 1px 1px 0 #000; }
+.pmore { color: #c8b080; font-size: 12px; }
+.qinfo { margin-left: 6px; min-width: 130px; font-size: 13px; line-height: 1.3; color: #f0e0b0; align-self: center; }
+.qinfo b { color: var(--gold); }
 #infoPanel { flex: 1; padding: 8px 12px; margin-right: 8px; overflow: hidden; color: #f3e2b0; }
 #mmPanel { width: 330px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 #mmWrap { width: 300px; height: 160px; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -126,7 +145,15 @@ input[type=text] { width: 100%; }
 .hptext { font-size: 14px; }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; margin-top: 4px; color: #f0e0b0; }
 .stats span b { color: var(--gold); }
-.queue { display: flex; gap: 4px; margin-top: 6px; align-items: flex-end; }
+.queue { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: flex-end; }
+.info-main { flex: 1 1 auto; min-width: 0; }
+.queue-col { flex: 0 1 auto; max-width: 55%; min-width: 210px; padding-left: 12px; border-left: 1px solid rgba(255,220,160,.15); }
+#infoPanel { container-type: inline-size; }
+@container (max-width: 620px) {
+  .info-wrap { flex-wrap: wrap; height: auto; gap: 4px 14px; }
+  .info-main { flex: 1 1 0; }
+  .queue-col { flex-basis: 100%; max-width: none; min-width: 0; padding-left: 0; border-left: 0; }
+}
 .qitem { position: relative; width: 44px; height: 44px; border: 2px solid #120a03; cursor: pointer; background: #3a2a14; }
 .qitem img, .qitem canvas { width: 100%; height: 100%; }
 .qitem .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: #5fdc4a; }
