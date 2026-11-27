@@ -79,7 +79,11 @@ G.pathToPoint = function (u, x, z, key) {
   const res = this.pf.find(fn, Math.floor(u.x), Math.floor(u.z), (i) => i === goal, gx, gz, 6000);
   this.pathBudget -= this.pf.budget; this.pf.budget = 0;
   u.path = smoothPath(fn, n, u.x, u.z, res.path, br);
-  if (res.complete && u.path.length) u.path[u.path.length - 1] = [x, z];
+  if (res.complete && u.path.length) {
+    // only snap to the exact goal if the body fits there; otherwise the tile centre is a safe stop
+    const prev = u.path.length > 1 ? u.path[u.path.length - 2] : [u.x, u.z];
+    if (lineClear(fn, n, prev[0], prev[1], x, z, br)) u.path[u.path.length - 1] = [x, z];
+  }
   u.pathKey = key; u.pathT = this.time;
   return true;
 };
@@ -105,6 +109,18 @@ G.pathToEntity = function (u, t, range, key) {
 };
 G.followPath = function (u, dt) {
   if (!u.path || !u.path.length) return false;
+  // watchdog: if collision keeps pushing the body back so the current waypoint never gets closer,
+  // give up on it instead of running in place forever
+  const wp0 = u.path[0], d0 = Math.hypot(wp0[0] - u.x, wp0[1] - u.z);
+  if (u.wpRef !== wp0) { u.wpRef = wp0; u.wpBest = d0; u.noProg = 0; }
+  else if (d0 < u.wpBest - 0.05) { u.wpBest = d0; u.noProg = 0; }
+  else if ((u.noProg += dt) > 1) {
+    u.noProg = 0; u.wpRef = null;
+    // last waypoint: treat as arrived (keeps pathKey so the order completes); otherwise force a repath
+    if (u.path.length === 1 || u.owner.gaia) u.path = [];
+    else { u.path = null; u.pathKey = null; }
+    return false;
+  }
   let step = this.speedOf(u) * dt, moved = 0;
   const bl = this.blockedFor(u);
   let tx = u.x, tz = u.z;
