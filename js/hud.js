@@ -134,6 +134,7 @@ export class HUD {
       ev.preventDefault(); ev.stopPropagation();
       const b = this.prodRows[+d.dataset.i];
       if (!b || !b.alive) return;
+      if (ev.target.tagName === 'IMG' && b.queue.length) { g.cmdCancel(b, 0); play('click'); this.renderProduction(); this.renderInfo(); return; }
       this.app.input.select([b]); this.app.lookAt(b.x, b.z); play('click');
     });
   }
@@ -219,7 +220,12 @@ export class HUD {
     }
     html += `</div></div>`;
     el.innerHTML = html;
-    el.querySelectorAll('.qitem').forEach(d => d.onclick = () => { g.cmdCancel(e, +d.dataset.i); play('click'); this.renderInfo(); });
+    // mousedown, not click: the panel re-renders every 0.2s, which would drop the click between press and release
+    el.querySelectorAll('.qitem').forEach(d => d.onmousedown = (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (ev.button !== 0) return;
+      g.cmdCancel(e, +d.dataset.i); play('click'); this.app.selChanged = true; this.renderInfo();
+    });
   }
   orderText(u) {
     const o = u.order;
